@@ -872,12 +872,15 @@ dedicated `/tmp/capsule-headlamp-016.kubeconfig`, Capsule 0.16.0, Headlamp and
 six replication examples, including 130-target TR/GTR inventories. It requires
 kind 0.33+ for its current published default image, Kubernetes 1.37.0; set
 `KIND_BIN` for a task-local CLI instead of replacing the contributor's binary.
-The demo verifies the official Capsule release binary's checksum, builds a
-local controller image (avoiding a GHCR dependency), and uses Capsule-managed
-webhook TLS. Its ConfigMap-only replication RBAC is scoped to the two example
+The demo installs the released Capsule Helm chart and its default published
+`ghcr.io/projectcapsule/capsule:v0.16.0` image, with no Capsule Dockerfile or
+values file. Inline Helm flags select Capsule-managed webhook TLS without
+cert-manager and the demo administrator identities. `--reset-values` removes
+old image/pull-policy overrides when updating an existing demo. Access to the
+chart repository and GHCR is required. ConfigMap replication RBAC is scoped to the two example
 Namespaces. `deploy/headlamp/demo/README.md` documents setup, inspection,
 triggering and cleanup; `hack/headlamp-demo.sh` accepts `KIND_CLUSTER`,
-`DEMO_KUBECONFIG`, `DEMO_CACHE`, and `KIND_NODE_IMAGE` overrides. It finishes
+`DEMO_KUBECONFIG`, and `KIND_NODE_IMAGE` overrides. It finishes
 with the existing Headlamp deployment workflow so plugin injection survives
 pod replacement.
 
@@ -893,6 +896,14 @@ The deployment commands and file layout above are the maintained hand-off for
 future agents. Update them whenever the environment changes.
 
 ## Last verified state (2026-08-19)
+
+- On 2026-12-17, the demo bootstrap was simplified to the published Capsule
+  chart/image, removing its Capsule Dockerfile, values file and artifact cache.
+  Shell syntax and Helm rendering passed; both controllers render
+  `ghcr.io/projectcapsule/capsule:v0.16.0` with the default pull policy and replica
+  count. Capsule-managed TLS and the existing demo administrators are retained
+  through inline flags. Fresh deployment was not attempted because the image
+  registry still returned `denied` during manifest inspection.
 
 - On 2026-12-17, Capsule table object/Namespace side tabs passed lint,
   formatting, TypeScript, 258 tests (one existing skip), and the production

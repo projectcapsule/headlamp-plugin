@@ -1,8 +1,8 @@
 # Capsule 0.16 replication demo
 
 Run the updated plugin against Capsule **0.16.0**, Kubernetes **1.37.0**, and the
-repository's pinned Headlamp **0.46.0** chart. Docker, kind **0.33+**, kubectl, Helm, curl,
-ripgrep, shasum, npm, and Node 22/24 are required.
+repository's pinned Headlamp **0.46.0** chart. Docker, kind **0.33+**, kubectl,
+Helm, ripgrep, shasum (for the Headlamp plugin bundle), npm, and Node 22/24 are required.
 
 ```sh
 make headlamp-demo
@@ -10,16 +10,19 @@ make headlamp-demo
 
 This creates the separate `capsule-headlamp-016` kind cluster and writes only
 `/tmp/capsule-headlamp-016.kubeconfig`; the main kubeconfig is untouched. The
-controller image is built from the official Capsule release binary after
-verifying its SHA-256 against the release's `checksums.txt`. Capsule handles its
-own webhook certificates, so cert-manager is not required. Headlamp and the
-plugin are installed with the existing `headlamp-deploy` workflow.
+demo installs the released Capsule Helm chart and its published
+`ghcr.io/projectcapsule/capsule:v0.16.0` image. Capsule handles its own webhook
+certificates, so cert-manager is not required. The only chart overrides are
+inline flags for this TLS setup and the demo administrator identities. There is
+no Capsule image build or custom values file. Headlamp and the plugin are
+installed with the existing `headlamp-deploy` workflow.
 
 Use `KIND_BIN=/path/to/kind make headlamp-demo` when the system kind is older.
-`KIND_CLUSTER`, `DEMO_KUBECONFIG`, `DEMO_CACHE`, and `KIND_NODE_IMAGE` override
-the cluster name, dedicated kubeconfig, download directory, and node image.
-The demo uses the `capsule-system` namespace. Downloads and kubeconfig stay
-outside the repository. Running the target again updates the same demo.
+`KIND_CLUSTER`, `DEMO_KUBECONFIG`, and `KIND_NODE_IMAGE` override the cluster
+name, dedicated kubeconfig, and node image. The demo uses the `capsule-system`
+namespace and requires access to the chart repository and GHCR. Running the
+target again updates the same demo, resetting old chart overrides to use the
+published image.
 
 Open Headlamp:
 
