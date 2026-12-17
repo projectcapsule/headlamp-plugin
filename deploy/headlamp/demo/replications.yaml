@@ -1,0 +1,129 @@
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantResource
+metadata:
+  name: demo-healthy
+  namespace: capsule-demo-source
+spec:
+  serviceAccount:
+    name: demo-replicator
+  resyncPeriod: 10m
+  triggerMinInterval: 5s
+  triggers:
+    - name: source-configmap-changed
+      operations: [CREATE, UPDATE, DELETE]
+      apiGroups: ['']
+      apiVersions: [v1]
+      resources: [configmaps]
+      objectSelector:
+        matchLabels:
+          headlamp-demo: watch-source
+      matchConditions:
+        - name: data-changed
+          expression: "operation != 'UPDATE' || object.data != oldObject.data"
+  healthChecks:
+    wait: true
+    timeout: 5m
+    expressions:
+      - apiVersion: v1
+        kind: ConfigMap
+        inProgress: "object.data.state == 'pending'"
+        failed: "object.data.state == 'failed'"
+        current: "object.data.state == 'healthy'"
+  resources:
+    - rawItems:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: demo-healthy-target
+          data:
+            state: healthy
+            description: A healthy replication with watch triggers and checksummed SSA managers.
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: TenantResource
+metadata:
+  name: demo-pending
+  namespace: capsule-demo-source
+spec:
+  serviceAccount:
+    name: demo-replicator
+  resyncPeriod: 10m
+  healthChecks:
+    wait: true
+    timeout: 1h
+    expressions:
+      - apiVersion: v1
+        kind: ConfigMap
+        inProgress: "object.data.state == 'pending'"
+        current: "object.data.state == 'healthy'"
+  resources:
+    - rawItems:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: demo-pending-target
+          data:
+            state: pending
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalTenantResource
+metadata:
+  name: demo-failed-global
+spec:
+  serviceAccount:
+    name: demo-replicator
+    namespace: capsule-demo-source
+  resyncPeriod: 10m
+  tenantSelector:
+    matchLabels:
+      headlamp-demo: capsule-016
+  triggerMinInterval: 5s
+  triggers:
+    - name: demo-source-changed
+      operations: ['*']
+      apiGroups: ['']
+      apiVersions: [v1]
+      resources: [configmaps]
+      namespaceSelector:
+        matchLabels:
+          headlamp-demo: capsule-016
+      objectSelector:
+        matchLabels:
+          headlamp-demo: watch-source
+  healthChecks:
+    wait: true
+    timeout: 5m
+    expressions:
+      - apiVersion: v1
+        kind: ConfigMap
+        failed: "object.data.state == 'failed'"
+        current: "object.data.state == 'healthy'"
+  resources:
+    - rawItems:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: demo-failed-target
+          data:
+            state: failed
+---
+apiVersion: capsule.clastix.io/v1beta2
+kind: GlobalTenantResource
+metadata:
+  name: demo-apply-only
+spec:
+  serviceAccount:
+    name: demo-replicator
+    namespace: capsule-demo-source
+  resyncPeriod: 10m
+  tenantSelector:
+    matchLabels:
+      headlamp-demo: capsule-016
+  resources:
+    - rawItems:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: demo-apply-only-target
+          data:
+            description: Readiness follows apply success without rollout health checks.

@@ -6,6 +6,7 @@ import {
   type ReplicationDependency,
 } from '../../resources/tenantResources';
 import { AnchoredSectionBox as SectionBox } from './AnchoredSectionBox';
+import { CapsuleNamespaceLink } from './CapsuleObjectLink';
 import { CapsuleResourceLink } from './CapsuleResourceLink';
 
 function DependencyLink({ dependency }: { dependency: ReplicationDependency }) {
@@ -18,6 +19,7 @@ function DependencyLink({ dependency }: { dependency: ReplicationDependency }) {
       }
       name={dependency.name}
       namespace={dependency.namespace}
+      cluster={dependency.resource?.cluster}
     >
       {dependency.name}
     </CapsuleResourceLink>
@@ -78,7 +80,15 @@ export function ReplicationDependenciesSection({
           },
           {
             label: 'Namespace',
-            getter: (dependency: ReplicationDependency) => dependency.namespace || 'Cluster',
+            getter: (dependency: ReplicationDependency) =>
+              dependency.namespace ? (
+                <CapsuleNamespaceLink
+                  name={dependency.namespace}
+                  cluster={dependency.resource?.cluster}
+                />
+              ) : (
+                'Cluster'
+              ),
           },
           {
             label: 'Ready state',

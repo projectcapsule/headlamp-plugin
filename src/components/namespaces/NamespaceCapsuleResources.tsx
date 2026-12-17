@@ -48,6 +48,7 @@ export function NamespaceCustomQuotas({ namespace }: { namespace: any }) {
               crd={CAPSULE_CRDS.CustomQuota}
               name={item.getName()}
               namespace={item.getNamespace()}
+              cluster={item.cluster}
             >
               {item.getName()}
             </CapsuleResourceLink>
@@ -112,6 +113,7 @@ export function NamespaceTenantResources({ namespace }: { namespace: any }) {
               crd={CAPSULE_CRDS.TenantResource}
               name={item.getName()}
               namespace={item.getNamespace()}
+              cluster={item.cluster}
             >
               {item.getName()}
             </CapsuleResourceLink>

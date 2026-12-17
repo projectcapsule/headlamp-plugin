@@ -88,7 +88,11 @@ export function ResourcePoolsList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.ResourcePool} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.ResourcePool}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

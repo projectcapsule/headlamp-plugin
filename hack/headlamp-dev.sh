@@ -9,7 +9,7 @@ VALUES_FILE="$REPO_ROOT/deploy/headlamp/values.yaml"
 KUBE_CONTEXT=${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || true)}
 HEADLAMP_NAMESPACE=${HEADLAMP_NAMESPACE:-capsule-system}
 HEADLAMP_RELEASE=${HEADLAMP_RELEASE:-capsule-headlamp}
-HEADLAMP_CHART_VERSION=${HEADLAMP_CHART_VERSION:-0.44.0}
+HEADLAMP_CHART_VERSION=${HEADLAMP_CHART_VERSION:-0.46.0}
 HEADLAMP_TIMEOUT=${HEADLAMP_TIMEOUT:-5m}
 HEADLAMP_PORT=${HEADLAMP_PORT:-8081}
 PLUGIN_IMAGE=${PLUGIN_IMAGE:-capsule-headlamp-plugin:dev}
@@ -35,7 +35,7 @@ Commands:
 Environment overrides:
   KUBE_CONTEXT             kubectl context (default: current context)
   HEADLAMP_NAMESPACE       namespace (default: capsule-system)
-  HEADLAMP_CHART_VERSION   chart version (default: 0.44.0)
+  HEADLAMP_CHART_VERSION   chart version (default: 0.46.0)
   HEADLAMP_PORT            local port-forward port (default: 8081)
   PLUGIN_IMAGE             plugin image reference
   PLUGIN_PULL_POLICY       Never, IfNotPresent, or Always

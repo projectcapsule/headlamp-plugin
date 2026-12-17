@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { anchoredResourceListHeaderProps, sectionAnchorId } from './SectionAnchor';
+import {
+  anchoredResourceListHeaderProps,
+  sectionAnchorHref,
+  sectionAnchorId,
+} from './SectionAnchor';
 
 describe('section anchors', () => {
+  it('preserves the current detail route and query under a document base URL', () => {
+    const location = {
+      pathname:
+        '/headlamp/c/main/customresources/tenantresources.capsule.clastix.io/team/replication',
+      search: '?resource=requests.cpu',
+    };
+    const href = sectionAnchorHref('replication-flow', location);
+    expect(new URL(href, 'https://headlamp.example/headlamp/').pathname).toBe(location.pathname);
+    expect(href).toBe(`${location.pathname}${location.search}#replication-flow`);
+  });
   it('creates readable stable fragment identifiers from section titles', () => {
     expect(sectionAnchorId('Namespace Consumption')).toBe('namespace-consumption');
     expect(sectionAnchorId('RBAC and Controller Overrides')).toBe('rbac-and-controller-overrides');

@@ -1,7 +1,100 @@
+import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import { buildManagedResourceFlowGraph, managedResourceKey } from './ManagedResourceFlow';
+import {
+  buildManagedResourceFlowGraph,
+  managedResourceFlowMinZoom,
+  managedResourceKey,
+} from './ManagedResourceFlow';
 
 describe('managed resource flow', () => {
+  it('keeps node identities and positions stable when reported inventory order changes', () => {
+    const item = { kind: 'GlobalTenantResource', metadata: { name: 'stable' } };
+    const applied = Array.from({ length: 130 }, (_, index) => ({
+      apiVersion: 'v1',
+      kind: 'ConfigMap',
+      name: `item-${index}`,
+      namespace: `namespace-${index % 3}`,
+    }));
+    const graph = buildManagedResourceFlowGraph(item, applied, []);
+    const reordered = buildManagedResourceFlowGraph(item, [...applied].reverse(), []);
+    expect(reordered.nodes.map(({ id, position }) => ({ id, position }))).toEqual(
+      graph.nodes.map(({ id, position }) => ({ id, position }))
+    );
+  });
+  it.each(['TenantResource', 'GlobalTenantResource'])(
+    'keeps all 130 targets visible in a fitted %s graph',
+    kind => {
+      const applied = Array.from({ length: 130 }, (_, index) => ({
+        apiVersion: 'v1',
+        kind: 'ConfigMap',
+        name: `item-${index}`,
+        namespace: index < 65 ? 'alpha' : 'beta',
+      }));
+      const graph = buildManagedResourceFlowGraph(
+        { kind, metadata: { name: 'large' } },
+        applied,
+        []
+      );
+      expect(graph.nodes.filter(node => node.type === 'managedObject')).toHaveLength(130);
+      expect(new Set(graph.nodes.map(node => node.id)).size).toBe(graph.nodes.length);
+      expect(
+        graph.edges.filter(
+          edge =>
+            edge.target.startsWith('managed-') && !edge.target.startsWith('managed-namespace-')
+        )
+      ).toHaveLength(130);
+      const bounds = getNodesBounds(graph.nodes);
+      // The old four-row strip exceeded 9,000px for a TenantResource.
+      expect(bounds.width).toBeLessThan(4000);
+      expect(
+        graph.nodes.every(
+          node =>
+            Number.isFinite(node.position.x) &&
+            Number.isFinite(node.position.y) &&
+            node.initialWidth &&
+            node.initialHeight
+        )
+      ).toBe(true);
+      for (const [width, height] of [
+        [320, 330],
+        [1200, 590],
+      ]) {
+        const viewport = getViewportForBounds(
+          bounds,
+          width,
+          height,
+          managedResourceFlowMinZoom(graph.nodes),
+          1,
+          '12%'
+        );
+        expect(bounds.x * viewport.zoom + viewport.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.y * viewport.zoom + viewport.y).toBeGreaterThanOrEqual(0);
+        expect((bounds.x + bounds.width) * viewport.zoom + viewport.x).toBeLessThanOrEqual(width);
+        expect((bounds.y + bounds.height) * viewport.zoom + viewport.y).toBeLessThanOrEqual(height);
+      }
+    }
+  );
+
+  it('fits a graph with 130 separate Namespace branches below the former 20% zoom floor', () => {
+    const applied = Array.from({ length: 130 }, (_, index) => ({
+      apiVersion: 'v1',
+      kind: 'ConfigMap',
+      name: 'settings',
+      namespace: `namespace-${index}`,
+    }));
+    const graph = buildManagedResourceFlowGraph(
+      { kind: 'GlobalTenantResource', metadata: { name: 'wide-scope' } },
+      applied,
+      []
+    );
+    expect(graph.nodes.filter(node => node.type === 'namespace')).toHaveLength(130);
+    const bounds = getNodesBounds(graph.nodes);
+    const minZoom = managedResourceFlowMinZoom(graph.nodes);
+    const viewport = getViewportForBounds(bounds, 1000, 720, minZoom, 1, '12%');
+    expect(minZoom).toBeLessThan(0.02);
+    expect(bounds.height * viewport.zoom).toBeLessThan(720);
+  });
+
   it('links every managed resource to its TenantResource with animated edges', () => {
     const item = {
       apiVersion: 'capsule.clastix.io/v1beta2',

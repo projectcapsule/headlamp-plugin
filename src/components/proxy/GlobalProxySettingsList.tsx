@@ -98,7 +98,11 @@ export function GlobalProxySettingsList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.GlobalProxySettings} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.GlobalProxySettings}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

@@ -25,6 +25,7 @@ The plugin brings first-class multi-tenancy awareness to the Headlamp UI, includ
 - **Custom Quotas** — Dedicated list and detail views for both `CustomQuota` and `GlobalCustomQuota`, with usage pies, claims breakdown, and source definitions.
 - **Global Resource Quotas** — Dedicated cluster-wide quota list with per-resource capacity health, plus aggregate and per-namespace consumption details in an animated relationship graph.
 - **Native CRD Integration** — Opening supported Capsule objects from Headlamp's Custom Resources navigation uses the same rich plugin overviews and details, with canonical CR instance URLs rather than parallel pages.
+- **Object Side Tabs** — Resource and Namespace links in Capsule tables open details alongside the current page. Capsule objects retain their rich detail views, while the table's filters and URL stay in place. Modified clicks retain the canonical object URL.
 - **Contextual Documentation** — Tenant, quota, ResourcePool, and replication detail headers include a documentation action directly beside Edit.
 - **Tenant Resources** — Powerful support for `TenantResource` and `GlobalTenantResource`:
   - Animated replication diagrams linking each TR/GTR to its managed objects
@@ -33,7 +34,7 @@ The plugin brings first-class multi-tenancy awareness to the Headlamp UI, includ
   - Click-through, theme-aware Server-Side Apply (SSA) ownership diffs
   - One-click force reconcile action
 - **Readiness Visualization** — Consistent use of colored status indicators and small pie charts for readiness of namespaces, quotas, and managed objects.
-- **Scoped Filtering** — Automatic namespace filter updates when navigating from tenant-owned resources.
+- **Scoped Filtering** — Tenant selection scopes inventories; opening a table object's side tab preserves the current Namespace filters.
 
 ## Installation
 
@@ -163,6 +164,8 @@ The plugin provides rich support for Capsule's replication resources:
 
 - Visual breakdown of what each `TenantResource` / `GlobalTenantResource` is configured to replicate.
 - Animated flow from each replication resource to its live managed objects.
+- Namespace and resource-type selectors filter the diagram and inventory together.
+  Selections are shareable through `?managedNamespace=<namespace>&managedKind=<kind>`.
 - Inline SSA ownership diff when a managed object is selected in the flow or inventory.
 - Live view of the actual objects that have been applied (with SSA ownership information).
 - Ability to trigger reconciliation directly from the UI.
@@ -250,7 +253,7 @@ npm run package
 
 The production build uses the repository's `vite.config.mjs`, which retains
 Headlamp's shared-library setup while making the RJSF JSON Schema renderer's
-MUI and lodash-es submodule imports compatible with Headlamp 0.44.
+MUI and lodash-es submodule imports compatible with Headlamp's shared runtime.
 
 This produces a `.tar.gz` file in the root that can be loaded via **Settings → Plugins → Load plugin from file**.
 

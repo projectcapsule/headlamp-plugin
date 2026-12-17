@@ -36,7 +36,11 @@ export const tenantColumns: (ResourceTableColumn<Tenants> | ColumnType)[] = [
       return (
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           <Tooltip title={desc || ''}>
-            <CapsuleResourceLink crd={CAPSULE_CRDS.Tenant} name={item.getName()}>
+            <CapsuleResourceLink
+              crd={CAPSULE_CRDS.Tenant}
+              name={item.getName()}
+              cluster={item.cluster}
+            >
               <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                 {item.getName()}
                 <TenantVisualIcon icon={icon} size={24} />

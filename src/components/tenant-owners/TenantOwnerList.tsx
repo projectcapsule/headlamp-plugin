@@ -102,7 +102,11 @@ export function TenantOwnersList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.TenantOwner} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.TenantOwner}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

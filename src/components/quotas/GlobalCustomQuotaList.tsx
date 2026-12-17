@@ -88,7 +88,11 @@ export function GlobalCustomQuotasList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.GlobalCustomQuota} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.GlobalCustomQuota}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

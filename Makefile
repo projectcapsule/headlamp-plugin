@@ -1,4 +1,5 @@
 .PHONY: \
+	headlamp-demo \
 	headlamp-deploy \
 	headlamp-sync \
 	headlamp-render \
@@ -10,6 +11,9 @@
 	headlamp-playground-reload \
 	headlamp-playground-status \
 	headlamp-playground-resume
+
+headlamp-demo:
+	sh ./hack/headlamp-demo.sh
 
 headlamp-deploy:
 	./hack/headlamp-dev.sh deploy

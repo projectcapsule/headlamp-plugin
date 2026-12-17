@@ -16,6 +16,15 @@ export function sectionAnchorId(title: string): string {
   return slug || 'section';
 }
 
+/** Keep section links on the current page when Headlamp declares a document base URL. */
+export function sectionAnchorHref(
+  id: string,
+  location?: { pathname: string; search: string }
+): string {
+  const current = location || (typeof window !== 'undefined' ? window.location : undefined);
+  return `${current?.pathname || ''}${current?.search || ''}#${id}`;
+}
+
 function hashTarget(): string {
   if (typeof window === 'undefined') return '';
   try {
@@ -56,7 +65,7 @@ export function SectionAnchorLink({ anchor, label }: { anchor?: string; label: s
         <IconButton
           aria-label={`Link to ${label}`}
           component="a"
-          href={`#${id}`}
+          href={sectionAnchorHref(id)}
           size="small"
           sx={{
             color: 'text.secondary',

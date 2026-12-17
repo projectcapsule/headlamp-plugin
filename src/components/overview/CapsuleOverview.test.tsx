@@ -43,6 +43,22 @@ vi.mock('@kinvolk/headlamp-plugin/lib/CommonComponents', async () => {
   };
 });
 vi.mock('@kinvolk/headlamp-plugin/lib/components/common', () => ({ DateLabel: () => null }));
+vi.mock('../common/CapsuleObjectLink', () => {
+  return {
+    CapsuleObjectLink: ({ routeName, params, children }: any) =>
+      routeName === 'customresource' ? (
+        <a
+          href={`/c/${params.cluster || scope.cluster}/customresources/${params.crd}/${
+            params.namespace
+          }/${params.crName}`}
+        >
+          {children}
+        </a>
+      ) : (
+        <a href={`/${routeName}/${params?.crd || ''}`}>{children}</a>
+      ),
+  };
+});
 vi.mock('../common/SectionAnchor', () => ({
   AnchoredSubheading: ({ title }: any) => <h2>{title}</h2>,
   anchoredResourceListHeaderProps: () => ({}),

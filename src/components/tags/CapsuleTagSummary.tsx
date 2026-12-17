@@ -247,6 +247,7 @@ export function CapsuleTagSummary(props: CapsuleTagSummaryProps = {}) {
                   crd={CAPSULE_CRD_BY_KIND[capsuleResourceKind(row)]}
                   name={row.getName()}
                   namespace={capsuleResourceMetadata(row).namespace}
+                  cluster={row.cluster}
                 >
                   {row.getName()}
                 </CapsuleResourceLink>

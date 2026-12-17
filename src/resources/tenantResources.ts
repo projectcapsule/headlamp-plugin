@@ -70,6 +70,7 @@ export interface ProcessedItem {
   tenant?: string;
   version?: string;
   status?: {
+    clusterScoped?: boolean;
     created?: boolean;
     lastApply?: string;
     message?: string;
@@ -78,8 +79,62 @@ export interface ProcessedItem {
   };
 }
 
+export interface ReplicationLabelSelector {
+  matchLabels?: Record<string, string>;
+  matchExpressions?: Array<{ key: string; operator: string; values?: string[] }>;
+}
+
+export interface ReplicationTrigger {
+  name: string;
+  operations?: string[];
+  apiGroups?: string[];
+  apiVersions?: string[];
+  resources?: string[];
+  scope?: 'Namespaced';
+  namespaceSelector?: ReplicationLabelSelector;
+  objectSelector?: ReplicationLabelSelector;
+  matchConditions?: Array<{ name: string; expression: string }>;
+}
+
+export interface ReplicationHealthExpression {
+  apiVersion: string;
+  kind: string;
+  current: string;
+  inProgress?: string;
+  failed?: string;
+}
+
+export interface ReplicationControlsSpec {
+  triggers?: ReplicationTrigger[];
+  triggerMinInterval?: string;
+  healthChecks?: {
+    wait?: boolean;
+    timeout?: string;
+    expressions?: ReplicationHealthExpression[];
+  };
+}
+
+export interface ReplicationControlsStatus {
+  observedGeneration?: number;
+  trigger?: { observedRequest: string; lastTriggeredAt: string };
+  nextResyncAt?: string;
+  health?: {
+    revision: string;
+    observedGeneration: number;
+    startedAt: string;
+    deadline: string;
+    requestedAt: string;
+    nextCheckAt?: string;
+    applying?: boolean;
+    cursor?: number;
+    pending?: boolean;
+    failed?: boolean;
+    message?: string;
+  };
+}
+
 export interface TenantResourceObject extends KubeObjectInterface {
-  spec?: {
+  spec?: ReplicationControlsSpec & {
     cordoned?: boolean;
     dependsOn?: Array<{ name: string }>;
     tenantSelector?: {
@@ -96,13 +151,14 @@ export interface TenantResourceObject extends KubeObjectInterface {
       name?: string;
     };
   };
-  status?: {
+  status?: ReplicationControlsStatus & {
     resources?: ResourceStatusEntry[];
     processedItems?: ProcessedItem[];
     size?: number;
     conditions?: Array<{
       type: string;
       status: string;
+      observedGeneration?: number;
       lastTransitionTime: string;
       reason: string;
       message: string;
@@ -111,7 +167,7 @@ export interface TenantResourceObject extends KubeObjectInterface {
 }
 
 export interface GlobalTenantResourceObject extends KubeObjectInterface {
-  spec?: {
+  spec?: ReplicationControlsSpec & {
     cordoned?: boolean;
     dependsOn?: Array<{ name: string }>;
     tenantSelector?: {
@@ -129,13 +185,14 @@ export interface GlobalTenantResourceObject extends KubeObjectInterface {
       namespace?: string;
     };
   };
-  status?: {
+  status?: ReplicationControlsStatus & {
     resources?: ResourceStatusEntry[];
     processedItems?: ProcessedItem[];
     size?: number;
     conditions?: Array<{
       type: string;
       status: string;
+      observedGeneration?: number;
       lastTransitionTime: string;
       reason: string;
       message: string;

@@ -57,7 +57,11 @@ export function GlobalTenantResourcesList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.GlobalTenantResource} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.GlobalTenantResource}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

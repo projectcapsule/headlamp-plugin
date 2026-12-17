@@ -55,19 +55,22 @@ describe('buildSSAFieldLines', () => {
   });
 
   it('combines fields owned by the generator and Capsule controller', () => {
-    const selected = selectReplicationManagedFields([
-      {
-        manager: 'a7ft3r96j8zc/green-prod/green/0/generator-0-0/',
-        operation: 'Apply',
-        fieldsV1: { 'f:data': { 'f:generated': {} } },
-      },
-      {
-        manager: 'projectcapsule.dev/resource/controller',
-        operation: 'Update',
-        fieldsV1: { 'f:metadata': { 'f:labels': { 'f:capsule': {} } } },
-      },
-      { manager: 'kubectl', operation: 'Update', fieldsV1: { 'f:other': {} } },
-    ]);
+    const selected = selectReplicationManagedFields(
+      [
+        {
+          manager: 'a7ft3r96j8zc/green-prod/green/0/generator-0-0/',
+          operation: 'Apply',
+          fieldsV1: { 'f:data': { 'f:generated': {} } },
+        },
+        {
+          manager: 'projectcapsule.dev/resource/controller',
+          operation: 'Update',
+          fieldsV1: { 'f:metadata': { 'f:labels': { 'f:capsule': {} } } },
+        },
+        { manager: 'kubectl', operation: 'Update', fieldsV1: { 'f:other': {} } },
+      ],
+      ['a7ft3r96j8zc/green-prod/green/0/generator-0-0/']
+    );
     const combined = mergeSSAFields(...selected.map(field => field.fieldsV1));
     const lines = buildSSAFieldLines(
       {

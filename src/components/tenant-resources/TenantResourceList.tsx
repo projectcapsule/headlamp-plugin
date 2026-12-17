@@ -55,6 +55,7 @@ export function TenantResourcesList() {
                 crd={CAPSULE_CRDS.TenantResource}
                 name={item.getName()}
                 namespace={item.getNamespace()}
+                cluster={item.cluster}
               >
                 {item.getName()}
               </CapsuleResourceLink>

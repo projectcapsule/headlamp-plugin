@@ -1,8 +1,6 @@
-import { Router } from '@kinvolk/headlamp-plugin/lib';
-import { Link as MuiLink } from '@mui/material';
 import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import { capsuleCustomResourceRouteParams } from '../../resources/capsuleCustomResources';
+import { CapsuleObjectLink } from './CapsuleObjectLink';
 
 export interface CapsuleResourceLinkProps {
   children?: ReactNode;
@@ -12,13 +10,7 @@ export interface CapsuleResourceLinkProps {
   cluster?: string;
 }
 
-/**
- * Canonical full-page link for Capsule custom resources.
- *
- * Headlamp's standard `customresource` Link opens its generic detail drawer
- * when drawer mode is enabled. These resources have full rich pages, so bypass
- * that interception while retaining Headlamp's cluster-aware canonical URL.
- */
+/** Canonical Capsule link which opens its rich detail page in a side activity. */
 export function CapsuleResourceLink({
   children,
   crd,
@@ -26,15 +18,14 @@ export function CapsuleResourceLink({
   namespace,
   cluster,
 }: CapsuleResourceLinkProps) {
-  const to = Router.createRouteURL('customresource', {
-    ...capsuleCustomResourceRouteParams(crd, name, namespace),
-    ...(cluster ? { cluster } : {}),
-  });
-
   return (
-    <MuiLink component={RouterLink} to={to} sx={{ cursor: 'pointer' }}>
+    <CapsuleObjectLink
+      routeName="customresource"
+      params={capsuleCustomResourceRouteParams(crd, name, namespace)}
+      activeCluster={cluster}
+    >
       {children || name}
-    </MuiLink>
+    </CapsuleObjectLink>
   );
 }
 

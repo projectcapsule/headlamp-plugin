@@ -1,5 +1,4 @@
 import { Icon } from '@iconify/react';
-import { Link } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import { useFilterFunc } from '@kinvolk/headlamp-plugin/lib/Utils';
 import {
   Alert,
@@ -17,6 +16,7 @@ import { alpha } from '@mui/material/styles';
 import { type ReactNode, useState } from 'react';
 import { CAPSULE_CRDS } from '../../resources/capsuleCustomResources';
 import { CapsuleIcon } from '../common/CapsuleIcon';
+import { CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { CapsuleResourceLink } from '../common/CapsuleResourceLink';
 import { StatCard } from '../common/StatCard';
 import { SummaryCardGrid } from '../common/SummaryCardGrid';
