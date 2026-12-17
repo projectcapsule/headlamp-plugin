@@ -1,8 +1,8 @@
 import { Icon } from '@iconify/react';
 import { ApiProxy, K8s } from '@kinvolk/headlamp-plugin/lib';
-import { Link, ResourceListView } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { ResourceListView } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import { DateLabel, SimpleTable } from '@kinvolk/headlamp-plugin/lib/components/common';
-import type { KubeObject, KubeObjectInterface } from '@kinvolk/headlamp-plugin/lib/lib/k8s/cluster';
+import type { KubeObject } from '@kinvolk/headlamp-plugin/lib/lib/k8s/cluster';
 import { makeCustomResourceClass } from '@kinvolk/headlamp-plugin/lib/lib/k8s/crd';
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   Typography,
 } from '@mui/material';
 import React from 'react';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   getAppliedObjectsForTable,
   getManagedObjectReadyStatus,
@@ -27,7 +28,17 @@ import {
   type ReplicationDependency,
 } from '../../resources/tenantResources';
 import { AnchoredSectionBox as SectionBox } from './AnchoredSectionBox';
+import { CapsuleNamespaceLink, CapsuleObjectLink } from './CapsuleObjectLink';
+import {
+  filterManagedResources,
+  managedResourceFilterOptions,
+  managedResourceFilterSearch,
+  managedResourceFiltersFromSearch,
+  type ManagedResourceFilterValues,
+} from './managedResourceFilters';
 import { ManagedResourceFlow, managedResourceKey } from './ManagedResourceFlow';
+import { ManagedResourceInventoryFilters } from './ManagedResourceInventoryFilters';
+import { replicationTargetManagers } from './replicationFieldManagers';
 import { anchoredResourceListHeaderProps, AnchoredSubheading } from './SectionAnchor';
 import {
   buildSSAFieldLines,
@@ -59,48 +70,8 @@ function parseTarget(entry: any): {
 }
 
 function inventoryNameLink(item: KubeObject) {
-  if (!item?.metadata?.creationTimestamp) return item?.metadata?.name || '';
-
-  const kind = item.kind;
-  const json: KubeObjectInterface = item.jsonData || (item as any);
-  const apiVersion: string = json?.apiVersion || (item as any)?.apiVersion || 'v1';
-  const slashIndex = apiVersion.lastIndexOf('/');
-  const groupName = slashIndex > 0 ? apiVersion.substring(0, slashIndex) : apiVersion;
-  const pluralName = getPlural(kind);
-
-  if (kind === 'CustomResourceDefinition') {
-    return (
-      <Link routeName="crd" params={{ name: item.metadata.name }}>
-        {item.metadata.name}
-      </Link>
-    );
-  }
-
-  const resourceKind = (K8s as any).ResourceClasses?.[kind];
-  if (resourceKind) {
-    try {
-      const resource = new resourceKind(item.jsonData || item);
-      if (resource?.getDetailsLink?.()) {
-        return <Link kubeObject={resource}>{item.metadata.name}</Link>;
-      }
-    } catch {
-      // Fall through to a plain name if the runtime class rejects the object.
-    }
-    return item.metadata.name;
-  }
-
-  return (
-    <Link
-      routeName="customresource"
-      params={{
-        crName: item.metadata.name,
-        crd: `${pluralName}.${groupName}`,
-        namespace: item.metadata.namespace || '-',
-      }}
-    >
-      {item.metadata.name}
-    </Link>
-  );
+  if (!item?.metadata?.name) return '';
+  return <CapsuleObjectLink kubeObject={item}>{item.metadata.name}</CapsuleObjectLink>;
 }
 
 /** Fetches the live KubeObjects represented by Capsule's applied inventory. */
@@ -171,6 +142,7 @@ export function useFetchedResources(applied: any[], cluster?: string): KubeObjec
   return applied.map(entry => {
     const target = parseTarget(entry);
     const stub = {
+      cluster,
       apiVersion: target.apiVersion,
       kind: target.kind,
       metadata: {
@@ -313,7 +285,12 @@ export function GetResourcesFromApplied({ applied, extraColumns }: GetResourcesF
   const resources = useFetchedResources(applied);
   const baseColumns = [
     { label: 'Name', getter: (item: KubeObject) => inventoryNameLink(item) },
-    { label: 'Namespace', getter: (item: KubeObject) => item?.metadata?.namespace || '' },
+    {
+      label: 'Namespace',
+      getter: (item: KubeObject) => (
+        <CapsuleNamespaceLink name={item?.metadata?.namespace} cluster={item?.cluster} />
+      ),
+    },
     { label: 'Kind', getter: (item: KubeObject) => item?.kind || '' },
     {
       label: 'Ready',
@@ -502,16 +479,38 @@ export function ManagedResources({
   item,
   title = 'Managed Resources',
 }: ManagedResourcesProps) {
+  const location = useLocation();
+  const history = useHistory();
   const applied = React.useMemo(() => getAppliedObjectsForTable(item), [item]);
-  const resources = useFetchedResources(applied, item?.cluster);
+  const filterOptions = React.useMemo(() => managedResourceFilterOptions(applied), [applied]);
+  const filters = managedResourceFiltersFromSearch(location.search, filterOptions);
+  const visibleApplied = React.useMemo(
+    () => filterManagedResources(applied, { namespace: filters.namespace, kind: filters.kind }),
+    [applied, filters.namespace, filters.kind]
+  );
+  const resources = useFetchedResources(visibleApplied, item?.cluster);
   const [selected, setSelected] = React.useState<any>(null);
   const [fetchedObject, setFetchedObject] = React.useState<any>(null);
   const [managedFields, setManagedFields] = React.useState<ManagedFieldSelection[]>([]);
   const [fetchError, setFetchError] = React.useState<string | null>(null);
+  const selectedKey = selected ? managedResourceKey(selected) : undefined;
+  const selectionVisible = visibleApplied.some(entry => managedResourceKey(entry) === selectedKey);
+  const selection = selectionVisible ? selected : null;
+
+  React.useEffect(() => {
+    if (selected && !selectionVisible) setSelected(null);
+  }, [selected, selectionVisible]);
+
+  const selectFilter = (field: keyof ManagedResourceFilterValues, value: string) => {
+    history.replace({
+      ...location,
+      search: managedResourceFilterSearch(location.search, field, value),
+    });
+  };
 
   React.useEffect(() => {
     let active = true;
-    if (!selected) {
+    if (!selection) {
       setFetchedObject(null);
       setManagedFields([]);
       setFetchError(null);
@@ -524,10 +523,10 @@ export function ManagedResources({
     setFetchedObject(null);
     setManagedFields([]);
 
-    const apiVersion = selected.apiVersion || selected.jsonData?.apiVersion || 'v1';
-    const kind = selected.kind || selected.jsonData?.kind;
-    const objectName = selected.name || selected.metadata?.name;
-    const objectNamespace = selected.namespace || selected.metadata?.namespace;
+    const apiVersion = selection.apiVersion || selection.jsonData?.apiVersion || 'v1';
+    const kind = selection.kind || selection.jsonData?.kind;
+    const objectName = selection.name || selection.metadata?.name;
+    const objectNamespace = selection.namespace || selection.metadata?.namespace;
     const prefix =
       apiVersion === 'v1' || !apiVersion.includes('/') ? '/api/v1' : `/apis/${apiVersion}`;
     const plural = getPlural(kind);
@@ -535,12 +534,14 @@ export function ManagedResources({
       objectNamespace ? `/namespaces/${objectNamespace}` : ''
     }/${plural}/${objectName}`;
 
-    ApiProxy.request(url)
+    ApiProxy.request(url, { cluster: item?.cluster })
       .then((object: any) => {
         if (!active) return;
         setFetchedObject(object);
         const managedFields: ManagedFieldSelection[] = object?.metadata?.managedFields || [];
-        setManagedFields(selectReplicationManagedFields(managedFields));
+        setManagedFields(
+          selectReplicationManagedFields(managedFields, replicationTargetManagers(item, object))
+        );
       })
       .catch((error: any) => {
         if (active) setFetchError(error?.message || String(error));
@@ -549,10 +550,9 @@ export function ManagedResources({
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [selection, item]);
 
   const clearSelection = () => setSelected(null);
-  const selectedKey = selected ? managedResourceKey(selected) : undefined;
 
   if ((!applied || applied.length === 0) && dependencies.length === 0) {
     return (
@@ -565,16 +565,31 @@ export function ManagedResources({
   return (
     <>
       <SectionBox title={title}>
-        <ManagedResourceFlow
-          item={item}
-          applied={applied}
-          resources={resources}
-          selectedKey={selectedKey}
-          dependencies={dependencies}
-          onSelect={setSelected}
-        />
+        <Stack spacing={2}>
+          <ManagedResourceInventoryFilters
+            filters={filters}
+            options={filterOptions}
+            total={applied.length}
+            visible={visibleApplied.length}
+            onChange={selectFilter}
+          />
+          {visibleApplied.length > 0 || applied.length === 0 ? (
+            <ManagedResourceFlow
+              item={item}
+              applied={visibleApplied}
+              resources={resources}
+              selectedKey={selectionVisible ? selectedKey : undefined}
+              dependencies={dependencies}
+              onSelect={setSelected}
+            />
+          ) : (
+            <Typography color="text.secondary">
+              No managed resources match the selected filters.
+            </Typography>
+          )}
+        </Stack>
 
-        {selected && (
+        {selected && selectionVisible && (
           <SSADiffPanel
             selected={selected}
             fetchedObject={fetchedObject}
@@ -586,7 +601,7 @@ export function ManagedResources({
       </SectionBox>
       {applied.length > 0 && (
         <ManagedResourcesTable
-          applied={applied}
+          applied={visibleApplied}
           inventoryTitle={inventoryTitle}
           resources={resources}
           onInspect={setSelected}

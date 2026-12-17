@@ -4,7 +4,7 @@ This environment runs Headlamp in Kubernetes and mounts the locally built
 Capsule plugin into its plugin directory. It is optimized for kind but can use a
 remote cluster when the plugin image is pushed to a registry.
 
-The chart is pinned to Headlamp `0.44.0`. The initial plugin bundle comes from
+The chart is pinned to Headlamp `0.46.0`. The initial plugin bundle comes from
 the repository's `Dockerfile`. After deployment, `make headlamp-sync` rebuilds
 the bundle and copies it through the `plugin-sync` sidecar. Headlamp watches the
 shared plugin directory and reloads changed bundles.
@@ -32,7 +32,7 @@ make headlamp-playground-status
 
 The build uses the repository's `vite.config.mjs` rather than the stock SDK
 builder so RJSF's MUI and lodash-es submodule imports resolve against the shared
-libraries exposed by Headlamp 0.44.
+libraries exposed by Headlamp.
 
 After the development session, hand control back to Flux:
 
@@ -52,6 +52,10 @@ The playground script uses the current kube context by default. It supports
 volume through a sidecar; the playground chart's plugins manager provides it.
 
 ## Deploy to kind
+
+For a complete isolated Capsule 0.16 replication environment with healthy,
+pending, failed, trigger, and long-manager examples, run `make headlamp-demo`.
+See [the demo guide](demo/README.md) for prerequisites, login, and inspection.
 
 Prerequisites are npm 11+, Docker, kind, kubectl, Helm, and an existing kind
 cluster. Node.js 22 or 24 is supported; `.nvmrc` and `.node-version` both pin
@@ -121,7 +125,7 @@ The scripts accept these environment variables:
 | ------------------------ | ----------------------------- | ------------------------------------- |
 | `KUBE_CONTEXT`           | current context               | Target Kubernetes context             |
 | `HEADLAMP_NAMESPACE`     | `capsule-system`              | Deployment namespace                  |
-| `HEADLAMP_CHART_VERSION` | `0.44.0`                      | Pinned chart version                  |
+| `HEADLAMP_CHART_VERSION` | `0.46.0`                      | Pinned chart version                  |
 | `HEADLAMP_PORT`          | `8081`                        | Local port-forward port               |
 | `PLUGIN_IMAGE`           | `capsule-headlamp-plugin:dev` | Development image reference           |
 | `PLUGIN_PULL_POLICY`     | `Never` on kind               | Init-container pull policy            |

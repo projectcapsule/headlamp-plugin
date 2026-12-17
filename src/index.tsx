@@ -20,7 +20,9 @@ import {
   insertDocumentationAction,
 } from './components/common/capsuleDocumentation';
 import { CapsuleDocumentationAction } from './components/common/CapsuleDocumentationAction';
+import { registerCapsuleObjectDetailRoute } from './components/common/CapsuleObjectLink';
 import { prewarmCapsuleTableEditAuthorization } from './components/common/CapsuleTableEditAuthorization';
+import { capsuleTableObjectLinks } from './components/common/CapsuleTableObjectLinks';
 import {
   GlobalTenantResourceCordonAction,
   GlobalTenantResourceReconcileAction,
@@ -95,6 +97,7 @@ registerUIPanel({
 });
 registerPluginSettings('capsule', CapsuleSettings, true);
 registerResourceTableColumnsProcessor(prewarmCapsuleTableEditAuthorization);
+registerResourceTableColumnsProcessor(capsuleTableObjectLinks);
 registerResourceTableColumnsProcessor(addCapsuleTagsTableColumn);
 
 // Make the plugin's rich detail pages canonical for Capsule CR instances opened
@@ -150,22 +153,26 @@ capsuleCustomResourceDetails.forEach(({ crd, kind, sidebar }) => {
     sidebar,
     component: () => <CapsuleCustomResourceList kind={kind} />,
   });
-  registerRoute({
+  const detailRoute = {
     path: capsuleCustomResourceDetailPath(crd),
     exact: true,
     name: `capsule-${kind.toLowerCase()}-customresource`,
     sidebar,
     component: () => <CapsuleCustomResourceDetail kind={kind} />,
-  });
+  };
+  registerRoute(detailRoute);
+  registerCapsuleObjectDetailRoute(crd, detailRoute);
 });
 
-registerRoute({
+const resourcePoolClaimRoute = {
   path: capsuleCustomResourceDetailPath(CAPSULE_CRDS.ResourcePoolClaim),
   exact: true,
   name: 'capsule-resourcepoolclaim-customresource',
   sidebar: 'resource-pools',
   component: () => <ResourcePoolClaimDetail />,
-});
+};
+registerRoute(resourcePoolClaimRoute);
+registerCapsuleObjectDetailRoute(CAPSULE_CRDS.ResourcePoolClaim, resourcePoolClaimRoute);
 
 // Plugin routes are evaluated before Headlamp defaults. The map uses only
 // supported plugin APIs and bundles React Flow; private Headlamp map modules are

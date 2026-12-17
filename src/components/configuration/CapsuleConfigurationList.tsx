@@ -128,7 +128,11 @@ export function CapsuleConfigurationList() {
             label: 'Name',
             getValue: item => item.getName(),
             render: item => (
-              <CapsuleResourceLink crd={CAPSULE_CRDS.CapsuleConfiguration} name={item.getName()}>
+              <CapsuleResourceLink
+                crd={CAPSULE_CRDS.CapsuleConfiguration}
+                name={item.getName()}
+                cluster={item.cluster}
+              >
                 {item.getName()}
               </CapsuleResourceLink>
             ),

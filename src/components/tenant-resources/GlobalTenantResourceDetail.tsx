@@ -1,9 +1,7 @@
 import { K8s } from '@kinvolk/headlamp-plugin/lib';
-import { Link } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import Resource, { SimpleTable } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { Box, Chip, Typography } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   getAppliedCount,
@@ -14,11 +12,16 @@ import {
   GlobalTenantResource,
 } from '../../resources/tenantResources';
 import { AnchoredSectionBox as SectionBox } from '../common/AnchoredSectionBox';
+import { CapsuleNamespaceLink, CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { ConditionsAndEvents } from '../common/ConditionsAndEvents';
 import { DetailsSectionStack } from '../common/DetailsSectionStack';
 import { ManagedResources } from '../common/ManagedResources';
 import { REPLICATION_RESOURCE_REFRESH_EVENT } from '../common/replicationCordon';
 import { ReplicationDependenciesSection } from '../common/ReplicationDependencies';
+import {
+  ReplicationHealthSection,
+  ReplicationTriggersSection,
+} from '../common/ReplicationStatusSections';
 import { AnchoredSubheading } from '../common/SectionAnchor';
 import { ImpersonationSubjectCell } from '../subjects/ImpersonationSubjectCell';
 
@@ -102,6 +105,8 @@ export function GlobalTenantResourceDetail(props: GlobalTenantResourceDetailProp
       >
         <DetailsSectionStack>
           <ConditionsAndEvents resource={tenantResourceItem} />
+          <ReplicationHealthSection item={tenantResourceItem} />
+          <ReplicationTriggersSection item={tenantResourceItem} />
           <ReplicationDependenciesSection dependencies={dependencies} />
           <GlobalTenantResourceDefinedResources name={name} item={tenantResourceItem} />
           <ManagedResources
@@ -127,18 +132,6 @@ function GlobalTenantResourceDefinedResources({
   const spec = item?.spec || item?.jsonData?.spec || {};
   const rules = spec.resources || [];
   const definedEntries: any[] = getDefinedReplicationEntries(rules);
-
-  const dispatch = useDispatch();
-  const setNsFilter = useCallback(
-    (namespaces: string[] | null) => {
-      if (namespaces && namespaces.length > 0) {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: namespaces });
-      } else {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: [] });
-      }
-    },
-    [dispatch]
-  );
 
   // Group by kind
 
@@ -200,7 +193,11 @@ function GlobalTenantResourceDefinedResources({
                       };
                       const res = new builtIn(synthetic);
                       if (res?.getDetailsLink?.()) {
-                        return <Link kubeObject={res}>{display}</Link>;
+                        return (
+                          <Link kubeObject={res} activeCluster={item?.cluster}>
+                            {display}
+                          </Link>
+                        );
                       }
                     } catch {}
                     return display;
@@ -218,9 +215,7 @@ function GlobalTenantResourceDefinedResources({
                         crd: `${plural}.${group}`,
                         namespace: r.namespace || '-',
                       }}
-                      onClick={() => {
-                        if (r.namespace) setNsFilter([r.namespace]);
-                      }}
+                      activeCluster={item?.cluster}
                     >
                       {display}
                     </Link>
@@ -229,7 +224,9 @@ function GlobalTenantResourceDefinedResources({
               },
               {
                 label: 'Namespace (source)',
-                getter: (r: any) => r.namespace || '—',
+                getter: (r: any) => (
+                  <CapsuleNamespaceLink name={r.namespace} cluster={item?.cluster} />
+                ),
               },
               {
                 label: 'Selector',

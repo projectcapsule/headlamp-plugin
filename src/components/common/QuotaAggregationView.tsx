@@ -1,4 +1,4 @@
-import { Link, SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import {
   Box,
   Chip,
@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { usageChipColor } from '../../utils/quantity';
 import { AnchoredSectionBox as SectionBox } from './AnchoredSectionBox';
+import { CapsuleObjectLink as Link } from './CapsuleObjectLink';
 import {
   ALL_QUOTA_RESOURCES,
   compareQuotaUtilizationDescending,

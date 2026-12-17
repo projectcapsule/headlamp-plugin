@@ -1,10 +1,9 @@
 import { Icon } from '@iconify/react';
 import { K8s } from '@kinvolk/headlamp-plugin/lib';
-import { Link, ResourceListView } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { ResourceListView } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import Resource, { SimpleTable } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { Alert, AlertTitle, Avatar, Box, Chip, IconButton, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useDispatch } from 'react-redux';
 import { useLocation, useParams } from 'react-router-dom';
 import { Tenants } from '../../resources/tenants';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../utils/tenantMeta';
 import { getTenantSpaceNames } from '../../utils/tenantSpaces';
 import { AnchoredSectionBox as SectionBox } from '../common/AnchoredSectionBox';
+import { CapsuleNamespaceLink, CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { ConditionsAndEvents } from '../common/ConditionsAndEvents';
 import { DetailsSectionStack } from '../common/DetailsSectionStack';
 import { NamespaceCordonAction } from '../common/ReconcileActions';
@@ -583,7 +583,9 @@ function TenantNamespacesOverview({
                 id: 'name',
                 label: 'Name',
                 getValue: (item: any) => item.getName(),
-                render: (item: any) => <NamespaceLink nsName={item.getName()} />,
+                render: (item: any) => (
+                  <CapsuleNamespaceLink name={item.getName()} cluster={item.cluster} />
+                ),
               },
               {
                 id: 'phase',
@@ -730,32 +732,5 @@ function TenantNamespacesOverview({
         </Box>
       </Box>
     </SectionBox>
-  );
-}
-
-function NamespaceLink({ nsName }: { nsName: string }) {
-  const dispatch = useDispatch();
-
-  const setNsFilter = useCallback(
-    (namespaces: string[] | null) => {
-      if (namespaces && namespaces.length > 0) {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: namespaces });
-      } else {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: [] });
-      }
-    },
-    [dispatch]
-  );
-
-  const handleClick = () => {
-    // Also set the global filter (like the tenant selector does).
-    // This ensures the UI is scoped to this ns (in addition to the navigation).
-    setNsFilter([nsName]);
-  };
-
-  return (
-    <Link routeName="namespace" params={{ name: nsName }} onClick={handleClick}>
-      {nsName}
-    </Link>
   );
 }

@@ -146,6 +146,7 @@ export function TenantQuotaOverview({ tenant }: { tenant?: any }) {
                         crd={row.system.crd}
                         name={row.system.name}
                         namespace={row.system.namespace}
+                        cluster={row.system.cluster}
                       >
                         {row.system.name}
                       </CapsuleResourceLink>

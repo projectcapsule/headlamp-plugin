@@ -115,7 +115,11 @@ export function TenantOwnerDetail(props: TenantOwnerDetailProps) {
                   {
                     label: 'Tenant',
                     getter: (tenant: any) => (
-                      <CapsuleResourceLink crd={CAPSULE_CRDS.Tenant} name={tenant.getName()}>
+                      <CapsuleResourceLink
+                        crd={CAPSULE_CRDS.Tenant}
+                        name={tenant.getName()}
+                        cluster={tenant.cluster}
+                      >
                         {tenant.getName()}
                       </CapsuleResourceLink>
                     ),

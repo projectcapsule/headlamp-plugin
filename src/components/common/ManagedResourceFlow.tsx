@@ -6,14 +6,17 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  getNodesBounds,
   Handle,
   MarkerType,
   MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
+  useReactFlow,
 } from '@xyflow/react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   getManagedObjectReadyStatus,
   type ReplicationDependency,
@@ -27,6 +30,7 @@ const RESOURCE_HEIGHT = 78;
 const RESOURCES_PER_COLUMN = 4;
 const RESOURCE_START_Y = 20;
 const RESOURCE_STEP_Y = 108;
+const RESOURCE_STEP_X = 295;
 const NAMESPACE_WIDTH = 235;
 const NAMESPACE_HEIGHT = 78;
 const NAMESPACE_STEP_X = 295;
@@ -327,8 +331,14 @@ function groupManagedResourcesByNamespace(applied: any[]): ManagedResourceNamesp
   });
 }
 
+/** Preserve small diagrams; balance larger inventories instead of growing an endless strip. */
+function resourceRows(count: number): number {
+  if (count <= 16) return Math.min(RESOURCES_PER_COLUMN, count);
+  return Math.ceil(Math.sqrt((count * RESOURCE_STEP_X) / (2 * RESOURCE_STEP_Y)));
+}
+
 function namespaceGroupHeight(group: ManagedResourceNamespaceGroup): number {
-  const rows = Math.min(RESOURCES_PER_COLUMN, group.descriptors.length);
+  const rows = resourceRows(group.descriptors.length);
   return rows ? RESOURCE_HEIGHT + (rows - 1) * RESOURCE_STEP_Y : NAMESPACE_HEIGHT;
 }
 
@@ -350,9 +360,12 @@ export function buildManagedResourceFlowGraph(
 ): ManagedResourceFlowGraph {
   const source = objectData(item);
   const sourceMetadata = objectMetadata(source);
+  const inventory = [...applied].sort((left, right) =>
+    managedResourceKey(left).localeCompare(managedResourceKey(right))
+  );
   const groupByNamespace = objectKind(source) === 'GlobalTenantResource';
-  const namespaceGroups = groupByNamespace ? groupManagedResourcesByNamespace(applied) : [];
-  const targetRows = Math.min(RESOURCES_PER_COLUMN, applied.length);
+  const namespaceGroups = groupByNamespace ? groupManagedResourcesByNamespace(inventory) : [];
+  const targetRows = resourceRows(applied.length);
   const dependencyRows = Math.min(DEPENDENCIES_PER_COLUMN, dependencies.length);
   const targetHeight = groupByNamespace
     ? namespaceGroupsHeight(namespaceGroups)
@@ -382,6 +395,8 @@ export function buildManagedResourceFlowGraph(
         namespace: sourceMetadata.namespace,
       },
       style: { width: SOURCE_WIDTH, height: SOURCE_HEIGHT },
+      initialWidth: SOURCE_WIDTH,
+      initialHeight: SOURCE_HEIGHT,
       draggable: false,
       selectable: false,
     },
@@ -404,6 +419,8 @@ export function buildManagedResourceFlowGraph(
         ...dependency,
       },
       style: { width: DEPENDENCY_WIDTH, height: DEPENDENCY_HEIGHT },
+      initialWidth: DEPENDENCY_WIDTH,
+      initialHeight: DEPENDENCY_HEIGHT,
       draggable: false,
       selectable: false,
       ariaLabel: `${dependency.kind} dependency ${dependency.name}, ${dependency.state}`,
@@ -454,6 +471,8 @@ export function buildManagedResourceFlowGraph(
         status,
       },
       style: { width: RESOURCE_WIDTH, height: RESOURCE_HEIGHT },
+      initialWidth: RESOURCE_WIDTH,
+      initialHeight: RESOURCE_HEIGHT,
       draggable: false,
       selectable: true,
       ariaLabel: `${objectKind(descriptor)} ${metadata.namespace ? `${metadata.namespace}/` : ''}${
@@ -491,6 +510,8 @@ export function buildManagedResourceFlowGraph(
           namespace: group.namespace,
         },
         style: { width: NAMESPACE_WIDTH, height: NAMESPACE_HEIGHT },
+        initialWidth: NAMESPACE_WIDTH,
+        initialHeight: NAMESPACE_HEIGHT,
         draggable: false,
         selectable: false,
         ariaLabel: `${group.name}, ${group.descriptors.length} managed resource${
@@ -508,13 +529,14 @@ export function buildManagedResourceFlowGraph(
       });
 
       group.descriptors.forEach((descriptor, index) => {
-        const column = Math.floor(index / RESOURCES_PER_COLUMN);
-        const row = index % RESOURCES_PER_COLUMN;
+        const rows = resourceRows(group.descriptors.length);
+        const column = Math.floor(index / rows);
+        const row = index % rows;
         addManagedObject(
           descriptor,
           descriptorIndex,
           {
-            x: targetX + NAMESPACE_STEP_X + column * 295,
+            x: targetX + NAMESPACE_STEP_X + column * RESOURCE_STEP_X,
             y: targetStartY + groupOffsetY + row * RESOURCE_STEP_Y,
           },
           namespaceId
@@ -525,17 +547,34 @@ export function buildManagedResourceFlowGraph(
       groupOffsetY += groupHeight + NAMESPACE_GROUP_GAP_Y;
     });
   } else {
-    applied.forEach((descriptor, index) => {
-      const column = Math.floor(index / RESOURCES_PER_COLUMN);
-      const row = index % RESOURCES_PER_COLUMN;
+    inventory.forEach((descriptor, index) => {
+      const column = Math.floor(index / targetRows);
+      const row = index % targetRows;
       addManagedObject(descriptor, index, {
-        x: targetX + column * 295,
+        x: targetX + column * RESOURCE_STEP_X,
         y: targetStartY + row * RESOURCE_STEP_Y,
       });
     });
   }
 
   return { nodes, edges };
+}
+
+/** Leaves room to fit every node even in a narrow viewport or a many-namespace graph. */
+export function managedResourceFlowMinZoom(nodes: Node[]): number {
+  const bounds = getNodesBounds(nodes);
+  return Math.min(0.2, 200 / Math.max(bounds.width, bounds.height, 1));
+}
+
+function FitManagedResourceFlow({ topology, minZoom }: { topology: string; minZoom: number }) {
+  const initialized = useNodesInitialized();
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (initialized) void fitView({ padding: '12%', minZoom, maxZoom: 1 });
+  }, [fitView, initialized, topology, minZoom]);
+
+  return null;
 }
 
 export function ManagedResourceFlow({
@@ -557,11 +596,21 @@ export function ManagedResourceFlow({
     () => buildManagedResourceFlowGraph(item, applied, resources, selectedKey, dependencies),
     [item, applied, resources, selectedKey, dependencies]
   );
+  const minZoom = managedResourceFlowMinZoom(graph.nodes);
+  // Live status updates and SSA selection must preserve the user's pan/zoom.
+  const topology = graph.nodes
+    .map(node => node.id)
+    .sort()
+    .join('\n');
+  const fitViewOptions = useMemo(
+    () => ({ padding: '12%' as const, minZoom, maxZoom: 1 }),
+    [minZoom]
+  );
   const groupByNamespace = objectKind(objectData(item)) === 'GlobalTenantResource';
   const namespaceGroups = groupByNamespace ? groupManagedResourcesByNamespace(applied) : [];
   const targetHeight = groupByNamespace
     ? namespaceGroupsHeight(namespaceGroups)
-    : Math.min(applied.length, RESOURCES_PER_COLUMN) * RESOURCE_STEP_Y + 58;
+    : resourceRows(applied.length) * RESOURCE_STEP_Y + 58;
   const height = Math.min(
     groupByNamespace ? 720 : 590,
     Math.max(
@@ -583,6 +632,7 @@ export function ManagedResourceFlow({
           <Typography variant="body2" color="text.secondary">
             {groupByNamespace && 'Managed resources are grouped by Namespace. '}
             Select a managed resource to inspect its server-side apply diff.
+            {applied.length > 40 && ' Use zoom or the minimap to inspect large inventories.'}
           </Typography>
         </Box>
         <Stack direction="row" spacing={0.75}>
@@ -614,15 +664,16 @@ export function ManagedResourceFlow({
             nodesDraggable={false}
             nodesConnectable={false}
             fitView
-            fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
-            minZoom={0.2}
+            fitViewOptions={fitViewOptions}
+            minZoom={minZoom}
             maxZoom={1.4}
             onNodeClick={(_event, node) => {
               if (node.type === 'managedObject') onSelect(node.data.descriptor);
             }}
           >
+            <FitManagedResourceFlow topology={topology} minZoom={minZoom} />
             <Background variant={BackgroundVariant.Dots} size={2} />
-            <Controls showInteractive={false} />
+            <Controls showInteractive={false} fitViewOptions={fitViewOptions} />
             {(applied.length > RESOURCES_PER_COLUMN ||
               dependencies.length > DEPENDENCIES_PER_COLUMN) && <MiniMap pannable zoomable />}
           </ReactFlow>

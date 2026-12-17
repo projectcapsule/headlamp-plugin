@@ -1,5 +1,5 @@
 import { K8s } from '@kinvolk/headlamp-plugin/lib';
-import { Link, SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import { Alert, Box, Chip, CircularProgress, Stack, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { GlobalProxySettings } from '../../resources/globalProxySettings';
 import { TenantOwner } from '../../resources/tenantOwners';
 import { Tenants } from '../../resources/tenants';
 import { AnchoredSectionBox as SectionBox } from '../common/AnchoredSectionBox';
+import { CapsuleNamespaceLink, CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { CapsuleResourceLink } from '../common/CapsuleResourceLink';
 import { StatCard } from '../common/StatCard';
 import { SummaryCardGrid } from '../common/SummaryCardGrid';
@@ -251,7 +252,11 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
               {
                 label: 'Tenant',
                 getter: (row: (typeof tenantRows)[number]) => (
-                  <CapsuleResourceLink crd={CAPSULE_CRDS.Tenant} name={row.item.getName()}>
+                  <CapsuleResourceLink
+                    crd={CAPSULE_CRDS.Tenant}
+                    name={row.item.getName()}
+                    cluster={row.item.cluster}
+                  >
                     {row.item.getName()}
                   </CapsuleResourceLink>
                 ),
@@ -281,7 +286,11 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
               {
                 label: 'Tenant',
                 getter: (row: (typeof promotionRows)[number]) => (
-                  <CapsuleResourceLink crd={CAPSULE_CRDS.Tenant} name={row.item.getName()}>
+                  <CapsuleResourceLink
+                    crd={CAPSULE_CRDS.Tenant}
+                    name={row.item.getName()}
+                    cluster={row.item.cluster}
+                  >
                     {row.item.getName()}
                   </CapsuleResourceLink>
                 ),
@@ -339,7 +348,11 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
               {
                 label: 'TenantOwner',
                 getter: (item: (typeof tenantOwnerRows)[number]) => (
-                  <CapsuleResourceLink crd={CAPSULE_CRDS.TenantOwner} name={item.getName()}>
+                  <CapsuleResourceLink
+                    crd={CAPSULE_CRDS.TenantOwner}
+                    name={item.getName()}
+                    cluster={item.cluster}
+                  >
                     {item.getName()}
                   </CapsuleResourceLink>
                 ),
@@ -363,6 +376,7 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
                         key={tenantName}
                         crd={CAPSULE_CRDS.Tenant}
                         name={tenantName}
+                        cluster={item.cluster}
                       >
                         {tenantName}
                       </CapsuleResourceLink>
@@ -388,6 +402,7 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
                   <CapsuleResourceLink
                     crd={CAPSULE_CRDS.GlobalProxySettings}
                     name={row.item.getName()}
+                    cluster={row.item.cluster}
                   >
                     {row.item.getName()}
                   </CapsuleResourceLink>
@@ -437,7 +452,15 @@ export function CapsuleSubjectSummary(props: CapsuleSubjectSummaryProps = {}) {
               { label: 'Kind', getter: (row: (typeof bindingRows)[number]) => row.type },
               {
                 label: 'Namespace',
-                getter: (row: (typeof bindingRows)[number]) => row.item.getNamespace() || 'Cluster',
+                getter: (row: (typeof bindingRows)[number]) =>
+                  row.item.getNamespace() ? (
+                    <CapsuleNamespaceLink
+                      name={row.item.getNamespace()}
+                      cluster={row.item.cluster}
+                    />
+                  ) : (
+                    'Cluster'
+                  ),
               },
               {
                 label: 'Role',

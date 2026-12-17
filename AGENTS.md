@@ -26,7 +26,13 @@ commands change.
 
 - Working directory: `/Users/pariah/Projects/Development/headlamp-plugin`
 - System Node.js: v26.5.1 (unsupported by the current plugin toolchain)
-- Supported Node.js versions: 22 and 24; `.nvmrc` and `.node-version` pin 24
+- Supported Node.js versions: 22 and 24; `.nvmrc`, `.node-version`, package
+  engines and CI agree on this range, with Node 24 as the default. The current
+  Headlamp SDK 0.14 CLI still fails on Node 26's extensionless yargs entry point.
+- Active dependencies use React Flow 13.1, noble hashes 2.5 and Recharts 3.8.
+  Unused RJSF, AJV and diff direct dependencies were removed. TypeScript remains
+  pinned to the SDK-compatible JavaScript compiler 6.0.3; TypeScript 7's native
+  compiler does not replace the JavaScript API used by the SDK/lint stack.
 - npm: 11.17.0
 - Available tools: `kubectl`, `helm`, `kind`, and `docker`
 - As of 2026-08-19 the main kubeconfig has no current context and contains only
@@ -55,13 +61,13 @@ overridden.
 - `npm start` runs the standalone plugin development server on port 4466.
 - `npm run build` produces the plugin bundle in `dist/` through the repository's
   `vite.config.mjs`. That configuration extends Headlamp's SDK configuration and
-  corrects the shared MUI/lodash-es submodule globals used by RJSF. Keep the
+  corrects the shared MUI/lodash-es submodule globals. Keep the
   in-cluster scripts on this configuration; the stock SDK builder emits invalid
   globals such as `IconButtonindex.js` for these imports under Headlamp 0.44.
 - The root `Dockerfile` packages the built bundle as files under
   `/plugins/capsule`; it is intended to be used as a plugin init-container image,
   not as a standalone web server.
-- The Dockerfile uses pinned, multi-architecture `busybox:1.37.0` as its minimal
+- The Dockerfile uses pinned, multi-architecture `busybox:1.38.0` as its minimal
   init-container base. Do not restore the previous
   `stagex/core-busybox:latest` source; it fails on ARM64 hosts.
 - `.dockerignore` intentionally retains `dist/` and `package.json` for that image.
@@ -139,7 +145,7 @@ overridden.
 
 The standalone script defaults are the current kube context, namespace `capsule-system`,
 release `capsule-headlamp`, plugin image `capsule-headlamp-plugin:dev`, and
-Headlamp chart `0.44.0`. On a playground-managed cluster use the separate
+Headlamp chart `0.46.0`. On a playground-managed cluster use the separate
 playground target instead of installing this release. See
 `deploy/headlamp/README.md` for environment overrides and remote-cluster usage.
 
@@ -213,8 +219,8 @@ replace it with API- and verb-scoped roles there.
 - Overview `StatCard`s are fully keyboard-accessible, cluster-aware links when
   `routeName` is provided. Summary cards and grouped resource shortcuts navigate
   to dedicated CR lists, Kubernetes Namespaces or the all-sources tenant-grouped
-  map. Individual objects use canonical full-page Capsule links and retain the
-  source cluster.
+  map. Individual object links open Capsule side tabs and retain the source
+  cluster; their canonical URLs remain available for modified clicks.
 - The overview no longer renders the duplicate recent-Tenants table or its
   `View all tenants` footer link. `CapsuleEvents.tsx` is the final overview
   section and lists Events for every involved object in the
@@ -241,6 +247,10 @@ replace it with API- and verb-scoped roles there.
   `components/common/SectionBox` import can type-check and bundle successfully
   but is unavailable in Headlamp's browser plugin API, causing every wrapped
   subsection to disappear at runtime.
+- Section anchor hrefs include the current pathname and query before the
+  fragment. Headlamp 0.46 declares a document base URL, so a bare `#section`
+  href resolves to the base/root page instead of the current detail route.
+  Keep Desktop's explicit opt-in behavior unchanged.
 - This pattern is applied to Tenant, all dedicated quota/ResourcePool pages,
   TenantResource, and GlobalTenantResource detail views. Tenant identity/links,
   scheduling/class information, and its namespace graph are proper `SectionBox`
@@ -443,10 +453,26 @@ SCOPE`. The namespaced view counts unique CustomQuota namespaces; the global
   Capsule overview tiles, sidebar leaves, and direct CR instance URLs all use
   the same plugin UI. The older `/capsule/...` list/detail routes remain aliases
   for existing bookmarks.
-- `CapsuleResourceLink.tsx` emits a canonical full-page CR instance link. Do not
-  use Headlamp's ordinary `routeName="customresource"` link inside these plugin
-  lists: when detail-drawer mode is enabled, Headlamp intercepts that link and
-  opens its generic CR drawer instead of the rich page.
+- `CapsuleObjectLink.tsx` opens object links in a Headlamp `split-right`
+  Activity, independently of the global drawer preference. Its canonical href
+  preserves standard modified-click behavior. Activity identity includes the
+  complete URL (cluster, CRD, Namespace and name), so identically named objects
+  from different Namespaces or clusters do not collide. A per-activity
+  MemoryRouter keeps detail selectors and navigation separate from the table's
+  URL and filters. Native detail components come from public `Router` APIs;
+  never import Headlamp's private resource-map details renderer.
+- `CapsuleResourceLink.tsx` delegates to that object link. `src/index.tsx`
+  registers the same rich Capsule detail routes for side tabs and canonical
+  pages, including ResourcePoolClaim. Retain one detail implementation for
+  both entry points. Collection shortcuts continue normal page navigation.
+- `CapsuleTableObjectLinks.tsx` processes only `capsule-*` ResourceListView
+  tables, turning both default and explicit Namespace columns into side-tab
+  links while retaining their values and filtering. SimpleTable resource and
+  Namespace cells use the shared links directly. Table link clicks must never
+  change the global Namespace filter. Managed inventory stubs remain clickable
+  before live reads succeed. Keep the source object's cluster on all table
+  links. The user's December 2026 request supersedes the older full-page-link
+  rule for Capsule tables.
 - Unsupported CRDs—including Capsule APIs without a dedicated plugin page—must
   continue to fall through to Headlamp's generic list/detail renderer.
 - ResourcePoolClaim adds only a literal rich instance route; its generic list
@@ -710,6 +736,24 @@ tag, metadata, and managed-resource helpers here for core consumers.
 
 ## Replication flow and SSA diff
 
+- Capsule 0.16 adds shared `ReplicationStatusSections.tsx` Health and Triggers
+  subsections to both TR/GTR details, inside `DetailsSectionStack` immediately
+  after Conditions/Events. `replicationStatus.ts` normalizes plain and wrapped
+  objects. Health is based on the current-generation `Healthy` condition;
+  missing checks retain apply-only readiness and checkpoint flags alone never
+  prove health. Display trigger source scope (TR's own namespace or GTR's
+  namespace selector), selectors, operations, full CEL conditions, minimum
+  interval, last observed request/time and next resync. Health shows timeout,
+  rollout checkpoints/diagnostics and ordered CEL overrides with kstatus fallback.
+- `replicationFieldManagers.ts` reproduces Capsule's FNV-1a parent prefix and
+  0.16 manager shortening: names up to 128 UTF-8 bytes are unchanged; longer
+  names retain up to 94 complete UTF-8 bytes and append `/` plus the first 16
+  SHA-256 bytes as hexadecimal plus `/`. SSA inspection selects every exact
+  manager belonging to the selected parent's matching processed-item origins,
+  together with `projectcapsule.dev/resource/controller`. Never select the
+  first arbitrary Apply manager or try to split checksummed paths into identity
+  segments. Tests include upstream parent vectors and length/UTF-8 boundaries.
+
 - `src/components/common/ManagedResources.tsx` is shared by TenantResource and
   GlobalTenantResource details. It renders the aligned Managed Resources
   subsection, fetches the live inventory, and owns the selected SSA diff state.
@@ -718,6 +762,13 @@ tag, metadata, and managed-resource helpers here for core consumers.
   live object with Capsule status as fallback, and selecting a target opens its
   SSA diff inline. It uses the same bundled `@xyflow/react` dependency as the
   main map and must not import Headlamp's private map implementation.
+- Large replication inventories use a balanced grid instead of an unbounded
+  four-row strip. Nodes declare their known initial dimensions. Fit View uses
+  explicit percentage padding (React Flow 13 interprets numbers as pixels),
+  and a minimum zoom derived from graph bounds so all nodes fit, including 130
+  separate Namespace branches. Refit only on topology/initialization changes;
+  status updates and SSA selection preserve user pan/zoom. Regression tests cover
+  130 TR targets, 130 GTR targets and 130 Namespace branches in narrow viewports.
 - Both replication APIs model `spec.dependsOn`. List tables include `Depends On`
   with each dependency's live Ready state; details add a Dependencies table
   with the controller message. TenantResource references resolve only to a TR
@@ -733,7 +784,7 @@ tag, metadata, and managed-resource helpers here for core consumers.
 - `ssaDiff.ts` converts the live object and Kubernetes `fieldsV1` ownership tree
   to display lines. It understands `f:` fields and keyed/value list ownership,
   omits raw `metadata.managedFields`, and marks the ownership union of the
-  selected per-generator Apply manager and
+  selected processed-item Apply managers and
   `projectcapsule.dev/resource/controller`. Controller-owned Update fields are
   part of the active replicated change and must not be discarded.
 - The SSA panel uses MUI theme colors, outlined surfaces, responsive overflow,
@@ -759,6 +810,18 @@ tag, metadata, and managed-resource helpers here for core consumers.
   and GTR use separate stable table IDs. Keep row selection and mutation actions
   disabled because these are replicated targets, while retaining the explicit
   SSA Inspect action.
+- `ManagedResourceInventoryFilters.tsx` adds Namespace and Resource type selectors
+  shared by the replication graph and inventory. `managedResourceFilters.ts`
+  owns the URL contract: `?managedNamespace=<namespace>&managedKind=<kind>`;
+  `managedNamespace=-` selects cluster-scoped objects. Missing or stale values
+  fall back independently to All. Changing a selector replaces only its query
+  parameter, and All removes it, retaining unrelated query state and section
+  anchors. Options always come from the full controller inventory; valid filters
+  combine with AND and may have zero matches. Watch only the filtered targets,
+  keep dependency nodes intact, show visible/total counts, and clear any SSA
+  inspection hidden by a filter. Both rich TR/GTR routes and their aliases reuse
+  this shared implementation. Tests cover direct links, navigation, scope/type
+  combinations, empty results and watch cleanup.
 
 ## Replication-resource cordoning
 
@@ -804,6 +867,23 @@ npm test
 npm run build
 ```
 
+`make headlamp-demo` provisions a separate `capsule-headlamp-016` kind cluster,
+dedicated `/tmp/capsule-headlamp-016.kubeconfig`, Capsule 0.16.0, Headlamp and
+six replication examples, including 130-target TR/GTR inventories. It requires
+kind 0.33+ for its current published default image, Kubernetes 1.37.0; set
+`KIND_BIN` for a task-local CLI instead of replacing the contributor's binary.
+The demo installs the released Capsule Helm chart and its default published
+`ghcr.io/projectcapsule/capsule:v0.16.0` image, with no Capsule Dockerfile or
+values file. Inline Helm flags select Capsule-managed webhook TLS without
+cert-manager and the demo administrator identities. `--reset-values` removes
+old image/pull-policy overrides when updating an existing demo. Access to the
+chart repository and GHCR is required. ConfigMap replication RBAC is scoped to the two example
+Namespaces. `deploy/headlamp/demo/README.md` documents setup, inspection,
+triggering and cleanup; `hack/headlamp-demo.sh` accepts `KIND_CLUSTER`,
+`DEMO_KUBECONFIG`, and `KIND_NODE_IMAGE` overrides. It finishes
+with the existing Headlamp deployment workflow so plugin injection survives
+pod replacement.
+
 For deployment changes, also render/validate the Kubernetes resources and, when
 a cluster is available, deploy them and confirm that:
 
@@ -816,6 +896,63 @@ The deployment commands and file layout above are the maintained hand-off for
 future agents. Update them whenever the environment changes.
 
 ## Last verified state (2026-08-19)
+
+- On 2026-12-17, the demo bootstrap was simplified to the published Capsule
+  chart/image, removing its Capsule Dockerfile, values file and artifact cache.
+  Shell syntax and Helm rendering passed; both controllers render
+  `ghcr.io/projectcapsule/capsule:v0.16.0` with the default pull policy and replica
+  count. Capsule-managed TLS and the existing demo administrators are retained
+  through inline flags. Fresh deployment was not attempted because the image
+  registry still returned `denied` during manifest inspection.
+
+- On 2026-12-17, Capsule table object/Namespace side tabs passed lint,
+  formatting, TypeScript, 258 tests (one existing skip), and the production
+  build. A full deployment to `capsule-headlamp-016` completed at Helm revision 6. Local, pod and HTTP-served bundle SHA-256 matched at
+  `185ed1c4f259ffcdd7fc5ba935c2f8897e9401c24f71c52d671ed9709a77a907`.
+  Routing tests cover native and rich Capsule details, source clusters,
+  Namespace-qualified activity IDs, modified clicks and isolated detail filter
+  history. The local port-forward was restarted after the pod rollout. Final
+  Arc click verification was blocked by concurrent browser activity followed
+  by repeated accessibility automation timeouts; no visual result is claimed
+  for this navigation batch.
+
+- On 2026-12-17, shared Namespace/Resource type inventory filters passed lint,
+  formatting, TypeScript, 250 tests (one existing skip), and the production
+  build. Full deployment to `capsule-headlamp-016` completed; local, pod and
+  HTTP-served bundle SHA-256 matched at
+  `74bd7bb13b663a0b424bfc620e0c5457f7f279fc2a81114c20bfd72bcce2fc92`.
+  Both live large replication examples remain Ready=True with 130 targets;
+  `managedNamespace=capsule-demo-source&managedKind=ConfigMap` selects exactly
+  65 for each. Component tests exercise the real MUI selectors, shared URLs,
+  browser history, empty combinations, watch cleanup and hidden SSA selection.
+  Arc loaded the shared GTR link with both selectors restored, 65 diagram
+  targets and 65 inventory rows. Choosing All namespaces restored 130 inventory
+  rows and removed only `managedNamespace`, preserving `managedKind` and the
+  section anchor. The filtered example was reopened for the hand-off.
+
+- Later on 2026-12-17, the large-inventory fix and compatible dependency refresh
+  passed lint, formatting, TypeScript, 240 tests (one existing skip) and the
+  production build. A real component render verifies 130 visible, selectable
+  target nodes; layout tests also fit 130 separate Namespace branches. Both
+  `demo-large-tenant` and `demo-large-global` report 130 targets and Ready=True.
+  The same dedicated kind environment now runs Headlamp 0.46.0, with matching
+  local, pod and HTTP bundle SHA-256
+  `430f15b1a6e73cf70b12120e8b47296d313d2d6c3ba5fe3adc04e8d4321d3ef2`.
+  Final Arc visual verification was interrupted by concurrent Arc use; rely on
+  the automated rendering and live API checks for this batch. The demo retains
+  namespace-scoped replication permissions; no additional global ConfigMap read
+  grant was applied.
+
+- On 2026-12-17, Capsule 0.16 replication Health/Triggers sections and exact
+  checksummed SSA manager matching passed lint, formatting, TypeScript, 234
+  tests (one existing skip), and the production build. The dedicated
+  `capsule-headlamp-016` kind cluster runs Kubernetes 1.37.0, Capsule 0.16.0
+  and Headlamp 0.44.0 with healthy, pending, failed and apply-only examples.
+  A real ConfigMap update populated TR/GTR trigger status, and the plugin's
+  calculated 128-byte manager exactly matched the live target. Arc verified
+  the detail sections and highlighted SSA fields. Local, pod and HTTP-served
+  bundle hashes matched after the final full deployment. The dedicated
+  kubeconfig is `/tmp/capsule-headlamp-016.kubeconfig`.
 
 - The `capsule` kind cluster was recreated immediately before the latest plugin
   build. Its API is healthy and its Capsule, cert-manager, and metrics-server

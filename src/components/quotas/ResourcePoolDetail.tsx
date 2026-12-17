@@ -1,4 +1,4 @@
-import { Link, SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import Resource from '@kinvolk/headlamp-plugin/lib/components/common';
 import { Box, Chip, Stack, Typography } from '@mui/material';
 import { useMemo, useState } from 'react';
@@ -7,6 +7,7 @@ import { CAPSULE_CRDS } from '../../resources/capsuleCustomResources';
 import { ResourcePool, ResourcePoolClaim } from '../../resources/resourcePools';
 import { usageChipColor } from '../../utils/quantity';
 import { AnchoredSectionBox as SectionBox } from '../common/AnchoredSectionBox';
+import { CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { CapsuleResourceLink } from '../common/CapsuleResourceLink';
 import { ConditionsAndEvents } from '../common/ConditionsAndEvents';
 import { ConditionStatusChip } from '../common/ConditionStatusChip';
@@ -96,6 +97,7 @@ function ResourcePoolClaims({ pool, claims }: { pool: any; claims: any[] | null 
                         crd={CAPSULE_CRDS.ResourcePoolClaim}
                         name={claim.name}
                         namespace={claim.namespace}
+                        cluster={pool?.cluster}
                       >
                         {claim.name}
                       </CapsuleResourceLink>

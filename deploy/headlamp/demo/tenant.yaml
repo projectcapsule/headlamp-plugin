@@ -1,0 +1,81 @@
+apiVersion: capsule.clastix.io/v1beta2
+kind: Tenant
+metadata:
+  name: capsule-demo-tenant-with-a-long-name-for-manager-inspection
+  labels:
+    headlamp-demo: capsule-016
+spec:
+  owners:
+    - kind: Group
+      name: capsule-demo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: capsule-demo-source
+  labels:
+    capsule.clastix.io/tenant: capsule-demo-tenant-with-a-long-name-for-manager-inspection
+    headlamp-demo: capsule-016
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: capsule-demo-namespace-with-a-long-name-for-manager-inspection
+  labels:
+    capsule.clastix.io/tenant: capsule-demo-tenant-with-a-long-name-for-manager-inspection
+    headlamp-demo: capsule-016
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: demo-replicator
+  namespace: capsule-demo-source
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: capsule-headlamp-demo-replicator
+  labels:
+    projectcapsule.dev/aggregate-to-controller: 'true'
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    verbs: [get, list, watch, create, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: capsule-headlamp-demo-replicator
+  namespace: capsule-demo-source
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: capsule-headlamp-demo-replicator
+subjects:
+  - kind: ServiceAccount
+    name: demo-replicator
+    namespace: capsule-demo-source
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: capsule-headlamp-demo-replicator
+  namespace: capsule-demo-namespace-with-a-long-name-for-manager-inspection
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: capsule-headlamp-demo-replicator
+subjects:
+  - kind: ServiceAccount
+    name: demo-replicator
+    namespace: capsule-demo-source
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-watch-source
+  namespace: capsule-demo-source
+  labels:
+    headlamp-demo: watch-source
+data:
+  revision: initial

@@ -1,7 +1,7 @@
 import '@xyflow/react/dist/base.css';
 import { Icon } from '@iconify/react';
 import { K8s } from '@kinvolk/headlamp-plugin/lib';
-import { Link, SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
+import { SimpleTable } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import {
   Box,
   Chip,
@@ -29,6 +29,7 @@ import { GlobalResourceQuota } from '../../resources/globalResourceQuotas';
 import { ResourcePool } from '../../resources/resourcePools';
 import { usageChipColor } from '../../utils/quantity';
 import { AnchoredSectionBox as SectionBox } from '../common/AnchoredSectionBox';
+import { CapsuleObjectLink as Link } from '../common/CapsuleObjectLink';
 import { CapsuleResourceLink } from '../common/CapsuleResourceLink';
 import {
   ALL_QUOTA_RESOURCES,

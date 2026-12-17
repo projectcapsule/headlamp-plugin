@@ -86,6 +86,7 @@ export function CustomQuotasList() {
                 crd={CAPSULE_CRDS.CustomQuota}
                 name={item.getName()}
                 namespace={item.getNamespace()}
+                cluster={item.cluster}
               >
                 {item.getName()}
               </CapsuleResourceLink>

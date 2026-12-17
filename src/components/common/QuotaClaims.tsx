@@ -1,5 +1,3 @@
-import { Router } from '@kinvolk/headlamp-plugin/lib';
-import { Link } from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import { SimpleTable } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { Box, Chip, Tooltip, Typography } from '@mui/material';
 import { Cell, Pie, PieChart } from 'recharts';
@@ -11,6 +9,7 @@ import {
   usagePercent,
 } from '../../utils/quantity';
 import { AnchoredSectionBox as SectionBox } from './AnchoredSectionBox';
+import { CapsuleNamespaceLink, CapsuleObjectLink } from './CapsuleObjectLink';
 import { AnchoredSubheading } from './SectionAnchor';
 
 type QuotaClaim = NonNullable<NonNullable<CustomQuota['status']>['claims']>[number];
@@ -109,29 +108,26 @@ export function QuotaClaims({
               {
                 label: 'Name',
                 getter: (c: QuotaClaim) => {
-                  const p = {
-                    name: c.name,
-                    ...(c.namespace ? { namespace: c.namespace } : {}),
-                  };
-                  const routeUrl =
-                    Router.createRouteURL(c.kind, p) ||
-                    (c.namespace ? `/namespaces/${c.namespace}` : '/');
                   return (
-                    <Link
-                      to={routeUrl}
-                      routeName={c.kind}
-                      params={p}
+                    <CapsuleObjectLink
+                      kubeObject={{
+                        kind: c.kind,
+                        apiVersion: [c.group, c.version || 'v1'].filter(Boolean).join('/'),
+                        metadata: { name: c.name, namespace: c.namespace },
+                      }}
                       activeCluster={cluster}
                       tooltip
                     >
                       {c.name}
-                    </Link>
+                    </CapsuleObjectLink>
                   );
                 },
               },
               {
                 label: 'Namespace',
-                getter: (c: QuotaClaim) => c.namespace || '—',
+                getter: (c: QuotaClaim) => (
+                  <CapsuleNamespaceLink name={c.namespace} cluster={cluster} />
+                ),
               },
               {
                 label: 'Usage',

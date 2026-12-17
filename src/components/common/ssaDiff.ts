@@ -10,20 +10,16 @@ export interface ManagedFieldSelection {
   fieldsV1?: any;
 }
 
-/** Selects the per-generator apply manager and Capsule controller as one active change. */
+/** Selects this replication's exact Apply managers and the Capsule lifecycle controller. */
 export function selectReplicationManagedFields(
-  managedFields: ManagedFieldSelection[]
+  managedFields: ManagedFieldSelection[],
+  expectedManagers: string[] = []
 ): ManagedFieldSelection[] {
-  const generatorField = managedFields.find(field => {
-    const manager = (field.manager || '').toLowerCase();
-    return field.operation === 'Apply' && manager !== 'projectcapsule.dev/resource/controller';
-  });
-  const controllerField = managedFields.find(
-    field => (field.manager || '').toLowerCase() === 'projectcapsule.dev/resource/controller'
-  );
-
-  return [generatorField, controllerField].filter((field): field is ManagedFieldSelection =>
-    Boolean(field)
+  const expected = new Set(expectedManagers);
+  return managedFields.filter(
+    field =>
+      field.manager === 'projectcapsule.dev/resource/controller' ||
+      (field.operation === 'Apply' && expected.has(field.manager || ''))
   );
 }
 
