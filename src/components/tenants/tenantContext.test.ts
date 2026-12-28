@@ -3,6 +3,7 @@ import {
   getSelectedTenantContexts,
   parseStoredTenantSelection,
   readSelectedTenantNames,
+  tenantNamespaceFilterSearch,
 } from './tenantContext';
 
 describe('Tenant context selection', () => {
@@ -19,6 +20,16 @@ describe('Tenant context selection', () => {
     expect(parseStoredTenantSelection('"solar-dev"')).toEqual(['solar-dev']);
     expect(parseStoredTenantSelection('{"metadata":{"name":"solar-dev"}}')).toEqual(['solar-dev']);
     expect(parseStoredTenantSelection('solar-dev')).toEqual(['solar-dev']);
+  });
+
+  it('replaces only the namespace query owned by the Tenant filter', () => {
+    expect(
+      tenantNamespaceFilterSearch('?namespace=wind-dev&tab=usage', ['solar-dev', 'solar-prod'])
+    ).toBe('namespace=solar-dev+solar-prod&tab=usage');
+    expect(tenantNamespaceFilterSearch('?tab=usage', ['wind-dev'])).toBe(
+      'tab=usage&namespace=wind-dev'
+    );
+    expect(tenantNamespaceFilterSearch('?namespace=wind-dev&tab=usage', [])).toBe('tab=usage');
   });
 
   it('uses the first populated storage key', () => {
