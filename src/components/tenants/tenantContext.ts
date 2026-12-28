@@ -50,6 +50,18 @@ export function readSelectedTenantNames(storage: Pick<Storage, 'getItem'>): stri
 }
 
 /**
+ * Updates only Headlamp's namespace query. An empty selection removes it and
+ * leaves every other parameter in place. Spaces match the autocomplete, which
+ * URLSearchParams encodes as `+`.
+ */
+export function tenantNamespaceFilterSearch(search: string, namespaces: string[]): string {
+  const params = new URLSearchParams(search);
+  if (namespaces.length > 0) params.set('namespace', namespaces.join(' '));
+  else params.delete('namespace');
+  return params.toString();
+}
+
+/**
  * Resolves selected Tenants in selector order rather than Kubernetes list
  * order, so the context tabs remain stable and predictable.
  */

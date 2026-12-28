@@ -21,11 +21,13 @@ import DialogTitle from '@mui/material/DialogTitle';
 import { alpha, useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useSnackbar } from 'notistack';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
+import { useHistory, useLocation } from 'react-router-dom';
 import { Tenants } from '../../resources/tenants';
 import { getTenantIcon } from '../../utils/tenantMeta';
 import { TenantVisualIcon } from '../common/TenantVisualIcon';
+import { readSelectedTenantNames, tenantNamespaceFilterSearch } from './tenantContext';
 import { tenantStateChipColor } from './tenantStatusHelpers';
 
 interface TenantItem {
@@ -42,10 +44,39 @@ interface TenantItem {
   annotations?: Record<string, any>;
 }
 
+/**
+ * Namespaces owned by the current selection. Empty means the filter is off.
+ * Null means a selection is waiting for the Tenant list and must not clear
+ * the filter yet.
+ */
+function namespacesForSelection(
+  tenants: any[] | null | undefined,
+  selectedNames: string[]
+): string[] | null {
+  if (selectedNames.length === 0) return [];
+  if (!tenants) return null;
+
+  return Array.from(
+    new Set(
+      selectedNames.flatMap(name => {
+        const tenant = tenants.find(item => item?.metadata?.name === name);
+        const namespaces = tenant?.status?.namespaces;
+        return Array.isArray(namespaces)
+          ? namespaces.filter(namespace => typeof namespace === 'string' && namespace.length > 0)
+          : [];
+      })
+    )
+  );
+}
+
 export function TenantBox() {
   const [tenants, error] = Tenants.useList();
-  // Store selected Tenant names. Empty means no Tenant/Namespace filter is active.
-  const [selectedTenantNames, setSelectedTenantNames] = useState<string[]>([]);
+  // Read the saved selection once. Reloading it when the Tenant list changes
+  // races with clearing: a watch update in the same click still sees the
+  // previous names and puts the last Tenant filter back.
+  const [selectedTenantNames, setSelectedTenantNames] = useState<string[]>(() =>
+    readSelectedTenantNames(localStorage)
+  );
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const theme = useTheme();
@@ -55,6 +86,12 @@ export function TenantBox() {
   const { enqueueSnackbar } = useSnackbar();
 
   const dispatch = useDispatch();
+  const history = useHistory();
+  const location = useLocation();
+  // Updated only when this selection changes. Following location.search would
+  // erase a namespace filter chosen later in Headlamp while no Tenant is selected.
+  const locationRef = useRef(location);
+  locationRef.current = location;
 
   // Derive selected tenants array (live objects)
   const selectedTenants: any[] =
@@ -62,73 +99,28 @@ export function TenantBox() {
       ? tenants.filter((t: any) => selectedTenantNames.includes(t.metadata?.name || ''))
       : [];
 
-  // Compute union of namespaces from all selected tenants (for the global filter)
-  const selectedNamespaces =
-    selectedTenantNames.length > 0 && tenants
-      ? Array.from(
-          new Set(
-            selectedTenantNames.flatMap(name => {
-              const t = tenants.find((t: any) => t.metadata?.name === name);
-              return Array.isArray(t?.status?.namespaces) ? t.status.namespaces : [];
-            })
-          )
-        )
-      : null;
-
-  // Scope the global namespace filter to the selected tenants' namespaces
-  // (colocated from previous utils/namespace.tsx)
-  const setNsFilter = useCallback(
-    (namespaces: string[] | null) => {
-      if (namespaces && namespaces.length > 0) {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: namespaces });
-      } else {
-        dispatch({ type: 'filter/setNamespaceFilter', payload: [] });
-      }
-    },
-    [dispatch]
-  );
+  const selectedNamespaces = namespacesForSelection(tenants, selectedTenantNames);
+  const namespaceFilterKey =
+    selectedNamespaces === null ? null : JSON.stringify(selectedNamespaces);
 
   useEffect(() => {
-    setNsFilter(selectedNamespaces as string[] | null);
-  }, [setNsFilter, selectedNamespaces, selectedTenantNames]);
+    if (namespaceFilterKey === null) return;
+    const namespaces = JSON.parse(namespaceFilterKey) as string[];
+    dispatch({ type: 'filter/setNamespaceFilter', payload: namespaces });
 
-  useEffect(() => {
-    // Support new array storage + legacy single name
-    const saved =
-      localStorage.getItem('selectedTenantNames') ||
-      localStorage.getItem('selectedTenantName') ||
-      localStorage.getItem('selectedTenant');
-    let names: string[] = [];
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          names = parsed.filter((n: any) => typeof n === 'string');
-        } else if (typeof parsed === 'string') {
-          names = [parsed];
-        } else if (parsed?.metadata && typeof parsed.metadata.name === 'string') {
-          names = [parsed.metadata.name];
-          // migrate old
-          localStorage.setItem('selectedTenantNames', JSON.stringify(names));
-          localStorage.removeItem('selectedTenant');
-          localStorage.removeItem('selectedTenantName');
-        }
-      } catch (_e) {
-        if (saved && !saved.startsWith('{') && !saved.startsWith('[')) {
-          names = [saved.replace(/^"|"$/g, '')];
-        } else {
-          localStorage.removeItem('selectedTenant');
-          localStorage.removeItem('selectedTenantName');
-          localStorage.removeItem('selectedTenantNames');
-        }
-      }
+    const current = locationRef.current;
+    const nextSearch = tenantNamespaceFilterSearch(current.search, namespaces);
+    const currentSearch = current.search.startsWith('?') ? current.search.slice(1) : current.search;
+    if (nextSearch !== currentSearch) {
+      history.replace({ ...current, search: nextSearch });
     }
-    setSelectedTenantNames(names);
-  }, [tenants]);
+  }, [dispatch, history, namespaceFilterKey]);
 
-  // Persist selection (array)
+  // Persist selection (array) and drop legacy keys so they cannot restore a cleared filter.
   useEffect(() => {
     localStorage.setItem('selectedTenantNames', JSON.stringify(selectedTenantNames));
+    localStorage.removeItem('selectedTenantName');
+    localStorage.removeItem('selectedTenant');
     // Notify other components (including the secondary Tenant context tabs) about the change.
     window.dispatchEvent(
       new CustomEvent('tenantSelectionChanged', {
